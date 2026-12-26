@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
         enableImmersiveCabMode()
 
         webView = WebView(this)
+        webView.setBackgroundColor(android.graphics.Color.parseColor("#090D16"))
         setContentView(webView)
 
         socketClient = TelemetrySocketClient(
@@ -57,6 +58,15 @@ class MainActivity : AppCompatActivity() {
                         null
                     )
                 }
+            },
+            onError = { errorMsg ->
+                runOnUiThread {
+                    val escaped = JSONObject.quote(errorMsg)
+                    webView.evaluateJavascript(
+                        "window.__EURONAV_NATIVE_ERROR__ && window.__EURONAV_NATIVE_ERROR__($escaped);",
+                        null
+                    )
+                }
             }
         )
 
@@ -67,6 +77,10 @@ class MainActivity : AppCompatActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             allowFileAccess = true
             allowContentAccess = true
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = true
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = true
             mediaPlaybackRequiresUserGesture = false
         }
 

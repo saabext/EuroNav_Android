@@ -9,10 +9,12 @@ import java.util.concurrent.TimeUnit
 
 class TelemetrySocketClient(
     private val onFrame: (String) -> Unit,
-    private val onStatusChanged: (String) -> Unit
+    private val onStatusChanged: (String) -> Unit,
+    private val onError: (String) -> Unit
 ) {
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
         .pingInterval(15, TimeUnit.SECONDS)
         .build()
 
@@ -21,24 +23,30 @@ class TelemetrySocketClient(
     fun connect(url: String) {
         disconnect()
         onStatusChanged("connecting")
-        val request = Request.Builder().url(url).build()
-        socket = client.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                onStatusChanged("connected")
-            }
+        try {
+            val request = Request.Builder().url(url).build()
+            socket = client.newWebSocket(request, object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    onStatusChanged("connected")
+                }
 
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                onFrame(text)
-            }
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    onFrame(text)
+                }
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                onStatusChanged("disconnected")
-            }
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    onStatusChanged("disconnected")
+                    onError("LAN connection failed: ${t.localizedMessage ?: "Unreachable host"}")
+                }
 
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                onStatusChanged("disconnected")
-            }
-        })
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    onStatusChanged("disconnected")
+                }
+            })
+        } catch (ex: Exception) {
+            onStatusChanged("disconnected")
+            onError("Invalid WebSocket URL: ${ex.localizedMessage ?: url}")
+        }
     }
 
     fun disconnect() {
